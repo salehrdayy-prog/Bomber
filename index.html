@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>SMS SALEH</title>
+<style>
+  :root {
+    --bg: #000000;
+    --bg2: #001a00;
+    --card: rgba(0, 20, 0, 0.75);
+    --card2: rgba(0, 40, 0, 0.9);
+    --green: #00ff41;
+    --green2: #00cc33;
+    --green3: #008f11;
+    --gold: #d4af37;
+    --gold2: #f5d76e;
+    --red: #ff2a2a;
+    --text: #e0ffe0;
+    --muted: #4d7a4d;
+    --border: rgba(0, 255, 65, 0.3);
+    --glow: 0 0 10px rgba(0, 255, 65, 0.6),
+            0 0 30px rgba(0, 255, 65, 0.3);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display",
+                 "SF Pro Text", "Segoe UI", Tahoma, sans-serif;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #000;
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* ───── پس‌زمینه ماتریکس ───── */
+  #matrix-bg {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    background: #000;
+  }
+
+  /* درخشش سبز مرکزی */
+  .cyber-glow {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: 700px;
+    height: 700px;
+    transform: translate(-50%, -50%);
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(0, 255, 65, 0.1) 0%, transparent 70%);
+    animation: glowPulse 4s ease-in-out infinite;
+  }
+
+  @keyframes glowPulse {
+    0%, 100% { opacity: 0.5; transform: translate(-50%, -50%) scale(1); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
+  }
+
+  /* ───── محتوا ───── */
+  .container {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 24px 16px 40px;
+  }
+
+  /* ───── لوگو ───── */
+  .logo-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 8px;
+  }
+
+  .logo {
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--gold);
+    box-shadow: 0 0 25px rgba(212, 175, 55, 0.6),
+                0 0 50px rgba(212, 175, 55, 0.3),
+                inset 0 0 20px rgba(0, 255, 65, 0.2);
+    animation: logoPulse 3s ease-in-out infinite;
+  }
+
+  @keyframes logoPulse {
+    0%, 100% {
+      box-shadow: 0 0 25px rgba(212, 175, 55, 0.6),
+                  0 0 50px rgba(212, 175, 55, 0.3),
+                  inset 0 0 20px rgba(0, 255, 65, 0.2);
+    }
+    50% {
+      box-shadow: 0 0 40px rgba(212, 175, 55, 0.9),
+                  0 0 80px rgba(212, 175, 55, 0.5),
+                  inset 0 0 30px rgba(0, 255, 65, 0.4);
+    }
+  }
+
+  .title {
+    text-align: center;
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    margin: 8px 0 4px;
+    color: var(--green);
+    text-shadow: 0 0 10px var(--green),
+                 0 0 20px var(--green),
+                 0 0 40px var(--green2);
+    animation: titleFlicker 3s infinite;
+  }
+
+  @keyframes titleFlicker {
+    0%, 100% { opacity: 1; }
+    92% { opacity: 1; }
+    94% { opacity: 0.6; }
+    96% { opacity: 1; }
+    98% { opacity: 0.7; }
+  }
+
+  .subtitle {
+    text-align: center;
+    color: var(--green3);
+    font-size: 11px;
+    margin: 0 0 24px;
+    letter-spacing: 4px;
+    font-family: monospace;
+  }
+
+  /* ───── شمارنده کل ───── */
+  .total-counter {
+    background: var(--card);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 12px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--glow), inset 0 0 30px rgba(0, 255, 65, 0.05);
+  }
+
+  .total-counter::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--green), transparent);
+    animation: scanLine 2s linear infinite;
+  }
+
+  @keyframes scanLine {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  .total-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+    font-family: monospace;
+    text-transform: uppercase;
+  }
+
+  .total-value {
+    font-size: 56px;
+    font-weight: 900;
+    color: var(--green);
+    text-shadow: 0 0 15px var(--green),
+                 0 0 35px var(--green2),
+                 0 0 60px var(--green3);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    letter-spacing: 2px;
+  }
+
+  /* ───── آمار ───── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .stat-box {
+    background: var(--card);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 4px;
+    text-align: center;
+    transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    box-shadow: 0 0 8px rgba(0, 255, 65, 0.15);
+  }
+
+  .stat-box:hover {
+    transform: translateY(-2px);
+    border-color: var(--green);
+    box-shadow: 0 0 20px rgba(0, 255, 65, 0.4);
+  }
+
+  .stat-value {
+    font-size: 22px;
+    font-weight: 800;
+    display: block;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 4px;
+    letter-spacing: 0.5px;
+  }
+
+  .stat-services .stat-value { color: #00d4ff; text-shadow: 0 0 10px #00d4ff; }
+  .stat-rounds .stat-value { color: var(--gold2); text-shadow: 0 0 10px var(--gold); }
+  .stat-errors .stat-value { color: var(--red); text-shadow: 0 0 10px var(--red); }
+  .stat-success .stat-value { color: var(--green); text-shadow: 0 0 10px var(--green); }
+
+  /* ───── فرم ───── */
+  .card {
+    background: var(--card);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 0 15px rgba(0, 255, 65, 0.1);
+  }
+
+  .label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: block;
+    font-weight: 500;
+    letter-spacing: 2px;
+    font-family: monospace;
+    text-transform: uppercase;
+  }
+
+  input[type="tel"] {
+    width: 100%;
+    padding: 16px 18px;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--green);
+    font-size: 18px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    direction: ltr;
+    text-align: center;
+    letter-spacing: 2px;
+    font-variant-numeric: tabular-nums;
+    font-family: monospace;
+    text-shadow: 0 0 8px rgba(0, 255, 65, 0.5);
+  }
+
+  input[type="tel"]:focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(0, 255, 65, 0.2),
+                0 0 20px rgba(0, 255, 65, 0.4);
+  }
+
+  input[type="tel"]::placeholder {
+    color: #2a4a2a;
+    letter-spacing: 1px;
+    text-shadow: none;
+  }
+
+  .btn {
+    width: 100%;
+    padding: 16px;
+    margin-top: 14px;
+    background: linear-gradient(135deg, var(--green2), var(--green3));
+    color: #000;
+    border: none;
+    border-radius: 12px;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.2s, opacity 0.2s;
+    letter-spacing: 3px;
+    box-shadow: 0 0 20px rgba(0, 255, 65, 0.5),
+                inset 0 0 10px rgba(0, 255, 65, 0.2);
+    text-transform: uppercase;
+  }
+
+  .btn:active {
+    transform: scale(0.98);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .btn:hover:not(:disabled) {
+    box-shadow: 0 0 35px rgba(0, 255, 65, 0.8),
+                0 0 60px rgba(0, 255, 65, 0.4),
+                inset 0 0 15px rgba(0, 255, 65, 0.3);
+  }
+
+  /* ───── نتایج ───── */
+  .results {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+
+  .result-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    background: var(--card2);
+    border-radius: 10px;
+    font-size: 14px;
+    animation: slideIn 0.3s ease;
+    border-left: 3px solid var(--green3);
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(20px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .result-name {
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .result-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: monospace;
+  }
+
+  .badge-ok {
+    background: rgba(0, 255, 65, 0.15);
+    color: var(--green);
+    box-shadow: 0 0 8px rgba(0, 255, 65, 0.4);
+  }
+
+  .badge-fail {
+    background: rgba(255, 42, 42, 0.15);
+    color: var(--red);
+    box-shadow: 0 0 8px rgba(255, 42, 42, 0.3);
+  }
+
+  .spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(0,0,0,0.3);
+    border-top-color: #000;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    vertical-align: middle;
+    margin-left: 8px;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .footer {
+    text-align: center;
+    color: var(--green3);
+    font-size: 10px;
+    margin-top: 20px;
+    padding: 12px;
+    letter-spacing: 3px;
+    font-family: monospace;
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(0, 255, 65, 0.4); border-radius: 3px; }
+
+  @media (max-width: 400px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .total-value { font-size: 44px; }
+    .title { font-size: 22px; letter-spacing: 2px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- پس‌زمینه ماتریکس سبز -->
+<canvas id="matrix-bg"></canvas>
+<div class="cyber-glow"></div>
+
+<div class="container">
+
+  <!-- لوگو -->
+  <div class="logo-wrap">
+    <img src="logo.png" alt="SMS SALEH" class="logo"
+         onerror="this.style.display='none'">
+  </div>
+  <h1 class="title">SMS SALEH</h1>
+  <p class="subtitle">CYBER SMS SENDER</p>
+
+  <!-- شمارنده کل -->
+  <div class="total-counter">
+    <div class="total-label">Total Messages Sent</div>
+    <div class="total-value" id="totalCount">0</div>
+  </div>
+
+  <!-- آمار -->
+  <div class="stats-grid">
+    <div class="stat-box stat-services">
+      <span class="stat-value" id="statServices">0</span>
+      <span class="stat-label">سرویس</span>
+    </div>
+    <div class="stat-box stat-rounds">
+      <span class="stat-value" id="statRounds">0</span>
+      <span class="stat-label">دور</span>
+    </div>
+    <div class="stat-box stat-errors">
+      <span class="stat-value" id="statErrors">0</span>
+      <span class="stat-label">خطا</span>
+    </div>
+    <div class="stat-box stat-success">
+      <span class="stat-value" id="statSuccess">0</span>
+      <span class="stat-label">موفق</span>
+    </div>
+  </div>
+
+  <!-- فرم -->
+  <div class="card">
+    <span class="label">Phone Number</span>
+    <input type="tel" id="phone" placeholder="09121234567"
+           maxlength="13" autocomplete="off" inputmode="tel" />
+    <button class="btn" id="sendBtn" onclick="send()">ارسال</button>
+  </div>
+
+  <!-- نتایج -->
+  <div class="card" id="resultCard" style="display:none">
+    <div class="results" id="results"></div>
+  </div>
+
+  <div class="footer">SMS SALEH • CYBER EDITION</div>
+
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+/* ───── پس‌زمینه ماتریکس سبز ───── */
+const canvas = $("matrix-bg");
+const ctx = canvas.getContext("2d");
+
+let fontSize = 16;
+let columns = 0;
+let drops = [];
+let chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$+-*/=%\"'#&_(),.;:?!\\|{}<>[]^~".split("");
+
+function initMatrix() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  columns = Math.floor(canvas.width / fontSize);
+  drops = [];
+  for (let i = 0; i < columns; i++) {
+    drops[i] = Math.random() * -50;  // شروع از بالا با فاصله تصادفی
+  }
+}
+
+function drawMatrix() {
+  // محو کردن تدریجی
+  ctx.fillStyle = "rgba(0, 0, 0, 0.06)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.font = "bold " + fontSize + "px monospace";
+
+  for (let i = 0; i < drops.length; i++) {
+    const text = chars[Math.floor(Math.random() * chars.length)];
+    const x = i * fontSize;
+    const y = drops[i] * fontSize;
+
+    // کاراکترهای روشن‌تر (سر ستون)
+    if (Math.random() > 0.95) {
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "#00ff41";
+      ctx.shadowBlur = 15;
+    } else if (Math.random() > 0.85) {
+      ctx.fillStyle = "#00ff41";
+      ctx.shadowColor = "#00ff41";
+      ctx.shadowBlur = 8;
+    } else {
+      ctx.fillStyle = "rgba(0, 255, 65, 0.7)";
+      ctx.shadowBlur = 0;
+    }
+
+    ctx.fillText(text, x, y);
+
+    // ریست کردن ستون وقتی از پایین رد شد
+    if (y > canvas.height && Math.random() > 0.975) {
+      drops[i] = 0;
+    }
+    drops[i] += 0.5;
+  }
+
+  ctx.shadowBlur = 0;
+}
+
+initMatrix();
+setInterval(drawMatrix, 33);
+window.addEventListener("resize", initMatrix);
+
+/* ───── منطق ───── */
+let totalSent = 0;
+let totalErrors = 0;
+let totalSuccess = 0;
+let rounds = 0;
+
+function setLoading(loading) {
+  const btn = $("sendBtn");
+  btn.disabled = loading;
+  btn.innerHTML = loading ? 'در حال ارسال <span class="spinner"></span>' : 'ارسال';
+}
+
+function normalizeInput(value) {
+  return value.replace(/[^0-9+]/g, '');
+}
+
+async function send() {
+  const raw = $("phone").value.trim();
+  if (!raw) {
+    alert("لطفاً شماره را وارد کنید");
+    return;
+  }
+
+  setLoading(true);
+  $("resultCard").style.display = "none";
+  $("results").innerHTML = "";
+
+  try {
+    const res = await fetch("/send", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({phone: raw})
+    });
+
+    const data = await res.json();
+
+    if (data.error) {
+      $("resultCard").style.display = "block";
+      $("results").innerHTML =
+        `<div class="result-item"><span class="result-name" style="color:var(--red)">${data.error}</span></div>`;
+      return;
+    }
+
+    renderResults(data.results);
+  } catch (e) {
+    $("resultCard").style.display = "block";
+    $("results").innerHTML =
+      `<div class="result-item"><span class="result-name" style="color:var(--red)">خطا در ارتباط با سرور</span></div>`;
+  } finally {
+    setLoading(false);
+  }
+}
+
+function renderResults(results) {
+  $("resultCard").style.display = "block";
+
+  const okCount = results.filter(r => r.ok).length;
+  const failCount = results.length - okCount;
+
+  // انیمیشن شمارنده کل
+  const prevTotal = totalSent;
+  totalSent += results.length;
+  totalErrors += failCount;
+  totalSuccess += okCount;
+  rounds++;
+
+  animateValue("totalCount", prevTotal, totalSent, 600);
+
+  $("statServices").textContent = results.length.toLocaleString('fa-IR');
+  $("statRounds").textContent = rounds.toLocaleString('fa-IR');
+  $("statErrors").textContent = totalErrors.toLocaleString('fa-IR');
+  $("statSuccess").textContent = totalSuccess.toLocaleString('fa-IR');
+
+  $("results").innerHTML = results.map(r => {
+    const badge = r.ok
+      ? `<span class="result-badge badge-ok">✓ ${r.status}</span>`
+      : `<span class="result-badge badge-fail">✗ ${r.status || r.error || 'خطا'}</span>`;
+    return `<div class="result-item"><span class="result-name">${r.name}</span>${badge}</div>`;
+  }).join('');
+}
+
+function animateValue(id, start, end, duration) {
+  const el = $(id);
+  const range = end - start;
+  const startTime = performance.now();
+
+  function update(currentTime) {
+    const elapsed = currentTime - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const value = Math.floor(progress * range + start);
+    el.textContent = value.toLocaleString('fa-IR');
+    if (progress < 1) requestAnimationFrame(update);
+  }
+  requestAnimationFrame(update);
+}
+
+$("phone").addEventListener("input", (e) => {
+  e.target.value = normalizeInput(e.target.value);
+});
+
+$("phone").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") send();
+});
+</script>
+</body>
+</html>
