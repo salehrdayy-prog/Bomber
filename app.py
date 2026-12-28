@@ -151,6 +151,18 @@ def logo():
     return send_from_directory(os.path.dirname(os.path.abspath(__file__)), "logo.png")
 
 
+@app.route("/manifest.json")
+def manifest():
+    return send_from_directory(BASE_DIR, "manifest.json",
+                               mimetype="application/manifest+json")
+
+
+@app.route("/sw.js")
+def sw():
+    return send_from_directory(BASE_DIR, "sw.js",
+                               mimetype="application/javascript")
+
+
 @app.route("/send", methods=["POST"])
 def send():
     data = request.get_json()
