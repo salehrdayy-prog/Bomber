@@ -1,5 +1,6 @@
 """
-SMS SALEH - Cyber SMS Sender (with Telegram Membership Gate)
+SMS SALEH - Cyber SMS Sender (with Telegram Membership Gate + Env Vars)
+⚠️ فقط برای استفاده شخصی/آموزشی
 """
 
 import os
@@ -25,19 +26,21 @@ except ImportError:
 app = Flask(__name__)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# ================== کلیدها و تنظیمات ==================
-# این‌ها رو از BotFather و کانال خودت پر کن
-BOT_TOKEN = "8660518294:AAGEKxY8aHKxK8_YRgnTXXDmPfWIWhk_7BQ"          # توکن ربات از BotFather
-CHANNEL_USERNAME = "@akhbarjavid"          # یوزرنیم کانال (با @)
-BOT_USERNAME = "TNT_SM_BOT"          # یوزرنیم ربات (بدون @)
-SECRET_KEY = "seser3ef4rft55fy6" # برای session (تصادفی بساز)
+# ================== کلیدها از Environment Variables ==================
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
+CHANNEL_USERNAME = os.environ.get("CHANNEL_USERNAME", "@akhbarjavid")
+BOT_USERNAME = os.environ.get("BOT_USERNAME", "TNT_SM_BOT")
+SECRET_KEY = os.environ.get("SECRET_KEY", "change-me-please-32-chars-min")
+
+if not BOT_TOKEN:
+    print("⚠️ هشدار: BOT_TOKEN ست نشده! عضویت اجباری کار نمی‌کند.")
 
 app.secret_key = SECRET_KEY
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = True   # فقط HTTPS (روی Render فعاله)
+app.config["SESSION_COOKIE_SECURE"] = True
 
 SEND_ENABLED = True
-# ======================================================
+# =====================================================================
 
 
 # ================== ۲۵ سرویس پیش‌فرض ==================
@@ -139,20 +142,13 @@ SERVICES = load_services()
 
 # ================== تلگرام ==================
 def check_telegram_auth(data: dict) -> bool:
-    """
-    بررسی صحت داده‌های ارسالی از Telegram Login Widget
-    مستندات: https://core.telegram.org/widgets/login#checking-authorization
-    """
     received_hash = data.get("hash")
     if not received_hash:
         return False
 
-    # حذف hash از داده‌ها
     check_data = {k: v for k, v in data.items() if k != "hash"}
-    # مرتب‌سازی بر اساس کلید
     check_string = "\n".join(f"{k}={check_data[k]}" for k in sorted(check_data))
 
-    # محاسبه HMAC
     secret_key = hashlib.sha256(BOT_TOKEN.encode()).digest()
     hmac_hash = hmac.new(secret_key, check_string.encode(), hashlib.sha256).hexdigest()
 
@@ -160,7 +156,6 @@ def check_telegram_auth(data: dict) -> bool:
 
 
 def check_channel_member(chat_id: int) -> bool:
-    """بررسی اینکه آیا این chat_id عضو کانال هست یا نه"""
     try:
         url = f"https://api.telegram.org/bot{BOT_TOKEN}/getChatMember"
         r = requests.get(url, params={
@@ -235,7 +230,7 @@ def send_one(svc, ctx):
         return {"name": svc["name"], "status": 0, "ok": False, "error": type(e).__name__}
 
 
-# ================== HTML صفحه اصلی (برنامه) ==================
+# ================== HTML صفحه اصلی ==================
 HTML_APP = r"""
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
@@ -394,7 +389,6 @@ HTML_APP = r"""
 <script>
 const $ = (id) => document.getElementById(id);
 
-/* Matrix background */
 const canvas = $("matrix-bg"), ctx = canvas.getContext("2d");
 let fontSize = 16, columns = 0, drops = [];
 const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$+-*/=%\"'#&_(),.;:?!\\|{}<>[]^~".split("");
@@ -425,7 +419,6 @@ initMatrix();
 setInterval(drawMatrix, 33);
 window.addEventListener("resize", initMatrix);
 
-/* State */
 let totalSent = 0, totalErrors = 0, totalSuccess = 0, rounds = 0;
 
 function setLoading(loading) {
@@ -512,7 +505,7 @@ $("phone").addEventListener("keydown", e => { if (e.key === "Enter") send(); });
 """
 
 
-# ================== HTML صفحه لاگین (عضویت اجباری) ==================
+# ================== HTML صفحه لاگین ==================
 HTML_LOGIN = r"""
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
@@ -543,16 +536,6 @@ HTML_LOGIN = r"""
   }
   .tg-button:hover { background: #0077b3; }
   .tg-button:active { transform: scale(0.98); }
-  .check-btn {
-    width: 100%; padding: 14px; background: linear-gradient(135deg, #00cc33, #008f11);
-    color: #000; border: none; border-radius: 10px; font-size: 15px; font-weight: 800;
-    cursor: pointer; margin-top: 12px; letter-spacing: 1px;
-    box-shadow: 0 0 15px rgba(0,255,65,0.5);
-  }
-  .check-btn:active { transform: scale(0.98); }
-  .check-btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
-  .channel-link { color: #00ff41; text-decoration: underline;
-                  margin-top: 8px; display: inline-block; font-size: 14px; }
   .error { color: #ff2a2a; font-size: 13px; margin-top: 12px; }
 </style>
 </head>
@@ -604,7 +587,6 @@ def login():
 
 @app.route("/telegram-auth")
 def telegram_auth():
-    """Callback از Telegram Login Widget"""
     data = request.args.to_dict()
     if not check_telegram_auth(data):
         return "خطا در تأیید هویت تلگرام", 403
@@ -614,12 +596,10 @@ def telegram_auth():
     username = data.get("username", "")
 
     if not check_channel_member(chat_id):
-        # عضو کانال نیست
         session["pending_chat_id"] = chat_id
         session["pending_first_name"] = first_name
         return redirect(url_for("not_member"))
 
-    # عضو کانال هست → session بساز
     session["chat_id"] = chat_id
     session["first_name"] = first_name
     session["username"] = username
@@ -628,7 +608,6 @@ def telegram_auth():
 
 @app.route("/not-member")
 def not_member():
-    host = request.host
     return f"""
     <html lang="fa" dir="rtl">
     <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -704,7 +683,6 @@ def logo():
 
 @app.route("/send", methods=["POST"])
 def send():
-    # چک لاگین
     if "chat_id" not in session:
         return jsonify({"error": "ابتدا وارد شوید"}), 401
 
@@ -736,5 +714,5 @@ def send():
 
 
 if __name__ == "__main__":
-    print("⚠️  روی http://127.0.0.1:5000 اجرا می‌شود")
+    print("⚠️ روی http://127.0.0.1:5000 اجرا می‌شود")
     app.run(host="0.0.0.0", port=5000, debug=False)
