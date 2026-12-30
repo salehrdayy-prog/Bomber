@@ -1,13 +1,15 @@
 """
-SMS SALEH - Cyber SMS Sender (with Telegram Membership Gate + Env Vars)
-⚠️ فقط برای استفاده شخصی/آموزشی
+SMS SALEH - Cyber SMS Sender
+System: Deep Link Telegram Auth + Webhook Bot + Polling
 """
 
 import os
 import re
 import json
+import time
 import hmac
 import hashlib
+import secrets
 import requests
 from threading import Thread
 from flask import Flask, request, jsonify, send_from_directory, session, redirect, url_for
@@ -26,7 +28,7 @@ except ImportError:
 app = Flask(__name__)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# ================== کلیدها از Environment Variables ==================
+# ================== Environment Variables ==================
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 CHANNEL_USERNAME = os.environ.get("CHANNEL_USERNAME", "@akhbarjavid")
 BOT_USERNAME = os.environ.get("BOT_USERNAME", "TNT_SM_BOT")
@@ -40,10 +42,22 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = True
 
 SEND_ENABLED = True
-# =====================================================================
+# ============================================================
 
 
-# ================== ۲۵ سرویس پیش‌فرض ==================
+# ================== ذخیره‌ی موقت توکن‌ها ==================
+# token -> {"chat_id": int, "verified": bool, "created": float}
+VERIFY_TOKENS = {}
+# chat_id -> verified
+VERIFIED_USERS = {}
+# token -> chat_id (وقتی کاربر /start رو می‌زنه)
+TOKEN_TO_CHAT = {}
+
+TOKEN_TTL = 600  # ۱۰ دقیقه اعتبار توکن
+# ==========================================================
+
+
+# ================== ۲۵ سرویس ==================
 DEFAULT_SERVICES = [
     {"name": "Tapsi", "method": "POST", "url": "https://tap33.me/api/v2/user",
      "headers": {"Content-Type": "application/json", "User-Agent": "{ua}"},
@@ -141,21 +155,27 @@ SERVICES = load_services()
 
 
 # ================== تلگرام ==================
-def check_telegram_auth(data: dict) -> bool:
-    received_hash = data.get("hash")
-    if not received_hash:
-        return False
+def tg_api(method, **kwargs):
+    """فراخوانی Telegram Bot API"""
+    try:
+        url = f"https://api.telegram.org/bot{BOT_TOKEN}/{method}"
+        r = requests.post(url, json=kwargs, timeout=10)
+        return r.json()
+    except Exception as e:
+        print(f"[TG] خطا در {method}: {e}")
+        return {"ok": False}
 
-    check_data = {k: v for k, v in data.items() if k != "hash"}
-    check_string = "\n".join(f"{k}={check_data[k]}" for k in sorted(check_data))
 
-    secret_key = hashlib.sha256(BOT_TOKEN.encode()).digest()
-    hmac_hash = hmac.new(secret_key, check_string.encode(), hashlib.sha256).hexdigest()
-
-    return hmac_hash == received_hash
+def send_telegram_message(chat_id, text, reply_markup=None):
+    """ارسال پیام به کاربر"""
+    kwargs = {"chat_id": chat_id, "text": text, "parse_mode": "HTML"}
+    if reply_markup:
+        kwargs["reply_markup"] = reply_markup
+    return tg_api("sendMessage", **kwargs)
 
 
 def check_channel_member(chat_id: int) -> bool:
+    """چک می‌کنه که آیا این chat_id عضو کانال هست یا نه"""
     try:
         url = f"https://api.telegram.org/bot{BOT_TOKEN}/getChatMember"
         r = requests.get(url, params={
@@ -169,6 +189,105 @@ def check_channel_member(chat_id: int) -> bool:
     except Exception:
         pass
     return False
+
+
+# ================== Webhook ربات ==================
+@app.route("/telegram-webhook", methods=["POST"])
+def telegram_webhook():
+    """دریافت پیام‌ها و callbackها از تلگرام"""
+    data = request.get_json(silent=True) or {}
+
+    # ─── پیام جدید ───
+    if "message" in data:
+        msg = data["message"]
+        chat_id = msg["chat"]["id"]
+        text = msg.get("text", "")
+
+        # /start با توکن
+        if text.startswith("/start"):
+            parts = text.split(maxsplit=1)
+            token = parts[1].strip() if len(parts) > 1 else ""
+
+            if token:
+                # ذخیره chat_id با توکن
+                TOKEN_TO_CHAT[token] = chat_id
+
+                # چک عضویت
+                is_member = check_channel_member(chat_id)
+
+                if is_member:
+                    # کاربر قبلاً عضو هست
+                    VERIFY_TOKENS[token] = {
+                        "chat_id": chat_id,
+                        "verified": True,
+                        "created": time.time()
+                    }
+                    VERIFIED_USERS[chat_id] = True
+
+                    send_telegram_message(
+                        chat_id,
+                        "✅ <b>شما قبلاً عضو کانال هستید!</b>\n\n"
+                        "حالا به سایت برگردید و روی دکمه «عضو شدم، بررسی کن» بزنید."
+                    )
+                else:
+                    # نیاز به عضویت
+                    keyboard = {
+                        "inline_keyboard": [[
+                            {"text": "📢 عضویت در کانال", "url": f"https://t.me/{CHANNEL_USERNAME.lstrip('@')}"}
+                        ], [
+                            {"text": "✅ عضو شدم، بررسی کن", "callback_data": f"verify:{token}"}
+                        ]]
+                    }
+                    send_telegram_message(
+                        chat_id,
+                        f"🔒 <b>دسترسی محدود</b>\n\n"
+                        f"برای استفاده از برنامه، ابتدا در کانال <b>{CHANNEL_USERNAME}</b> عضو شوید.\n\n"
+                        f"سپس روی دکمه «عضو شدم، بررسی کن» بزنید.",
+                        reply_markup=keyboard
+                    )
+
+    # ─── Callback Query (دکمه‌ها) ───
+    if "callback_query" in data:
+        cb = data["callback_query"]
+        chat_id = cb["from"]["id"]
+        cb_data = cb.get("data", "")
+
+        # دکمه «عضو شدم، بررسی کن»
+        if cb_data.startswith("verify:"):
+            token = cb_data.replace("verify:", "")
+
+            is_member = check_channel_member(chat_id)
+
+            if is_member:
+                VERIFY_TOKENS[token] = {
+                    "chat_id": chat_id,
+                    "verified": True,
+                    "created": time.time()
+                }
+                VERIFIED_USERS[chat_id] = True
+
+                # پاسخ به callback
+                tg_api("answerCallbackQuery",
+                       callback_query_id=cb["id"],
+                       text="✅ تأیید شد! حالا به سایت برگردید.")
+
+                send_telegram_message(
+                    chat_id,
+                    "✅ <b>تأیید شد!</b>\n\nحالا به سایت برگردید و وارد برنامه شوید."
+                )
+            else:
+                tg_api("answerCallbackQuery",
+                       callback_query_id=cb["id"],
+                       text="❌ هنوز عضو کانال نیستید!")
+
+                send_telegram_message(
+                    chat_id,
+                    f"❌ <b>هنوز عضو کانال نیستید!</b>\n\n"
+                    f"لطفاً ابتدا در کانال <b>{CHANNEL_USERNAME}</b> عضو شوید، "
+                    f"سپس دوباره روی دکمه «عضو شدم» بزنید."
+                )
+
+    return jsonify({"ok": True}), 200
 
 
 # ================== نرمال‌سازی شماره ==================
@@ -452,6 +571,9 @@ async function send() {
     if (data.error) {
       $("resultCard").style.display = "block";
       $("results").innerHTML = `<div class="result-item"><span class="result-name" style="color:var(--red)">${data.error}</span></div>`;
+      if (data.error.includes("کانال")) {
+        setTimeout(() => window.location.reload(), 2000);
+      }
       return;
     }
     renderResults(data.results);
@@ -526,17 +648,20 @@ HTML_LOGIN = r"""
               margin: 0 0 28px; font-family: monospace; }
   .msg { background: rgba(0,255,65,0.08); border: 1px solid rgba(0,255,65,0.3);
          border-radius: 12px; padding: 14px; margin-bottom: 20px; font-size: 13px;
-         color: #00ff41; line-height: 1.8; }
+         color: #00ff41; line-height: 1.9; text-align: right; }
   .tg-button {
     display: inline-flex; align-items: center; justify-content: center;
     width: 100%; padding: 14px; background: #0088cc; color: #fff;
     border: none; border-radius: 10px; font-size: 15px; font-weight: 700;
-    cursor: pointer; text-decoration: none;
+    cursor: pointer; text-decoration: none; margin-bottom: 16px;
     transition: transform 0.1s, background 0.2s;
   }
-  .tg-button:hover { background: #0077b3; }
   .tg-button:active { transform: scale(0.98); }
-  .error { color: #ff2a2a; font-size: 13px; margin-top: 12px; }
+  .tg-button:hover { background: #0077b3; }
+  .hint { color: #4d7a4d; font-size: 12px; margin-top: 20px; line-height: 1.8; }
+  .status { margin-top: 16px; padding: 10px; border-radius: 8px; font-size: 13px; }
+  .status.waiting { background: rgba(0,255,65,0.1); color: #00ff41; }
+  .status.error { background: rgba(255,42,42,0.1); color: #ff2a2a; }
 </style>
 </head>
 <body>
@@ -550,25 +675,78 @@ HTML_LOGIN = r"""
     برای استفاده از برنامه، لطفاً ابتدا در کانال تلگرام ما عضو شوید.
   </div>
 
-  <a href="https://t.me/{{CHANNEL_USERNAME_NOAT}}" target="_blank" class="tg-button">
-    📢 عضویت در کانال
-  </a>
+  <button class="tg-button" onclick="startLogin()">
+    🔐 ورود با تلگرام
+  </button>
 
-  <div style="margin-top: 20px;">
-    <script async src="https://telegram.org/js/telegram-widget.js?22"
-            data-telegram-login="{{BOT_USERNAME}}"
-            data-size="large"
-            data-radius="10"
-            data-auth-url="https://{{HOST}}/telegram-auth"
-            data-request-access="write"></script>
+  <div class="hint">
+    با زدن دکمه، به ربات تلگرام می‌روید.<br>
+    دستور عضویت را دریافت می‌کنید، عضو کانال شوید و دکمه «عضو شدم» را بزنید.
   </div>
 
-  <p style="font-size: 12px; color: #4d7a4d; margin-top: 24px;">
-    بعد از عضویت، روی دکمه بالا کلیک کن و با تلگرامت وارد شو.
-  </p>
-
-  <div class="error" id="errorMsg"></div>
+  <div class="status" id="status" style="display:none"></div>
 </div>
+
+<script>
+let pollInterval = null;
+
+async function startLogin() {
+  try {
+    const res = await fetch("/start-login", { method: "POST" });
+    const data = await res.json();
+    if (data.error) {
+      showStatus(data.error, "error");
+      return;
+    }
+
+    // ذخیره‌ی توکن برای polling
+    localStorage.setItem("verify_token", data.token);
+    sessionStorage.setItem("verify_token", data.token);
+
+    showStatus("در حال انتقال به تلگرام...", "waiting");
+
+    // انتقال به ربات تلگرام
+    window.location.href = "https://t.me/" + data.bot_username + "?start=" + data.token;
+
+    // شروع polling
+    setTimeout(() => startPolling(data.token), 2000);
+  } catch (e) {
+    showStatus("خطا در ارتباط با سرور", "error");
+  }
+}
+
+function startPolling(token) {
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(async () => {
+    try {
+      const res = await fetch("/check-status/" + token);
+      const data = await res.json();
+      if (data.verified) {
+        clearInterval(pollInterval);
+        showStatus("✅ تأیید شد! در حال ورود...", "waiting");
+        setTimeout(() => window.location.href = "/", 1000);
+      } else {
+        showStatus("⏳ منتظر تأیید عضویت...", "waiting");
+      }
+    } catch (e) {
+      // خطا رو نادیده بگیر
+    }
+  }, 3000);
+}
+
+function showStatus(text, type) {
+  const el = document.getElementById("status");
+  el.style.display = "block";
+  el.className = "status " + type;
+  el.textContent = text;
+}
+
+// اگه توکن قبلی هست، polling رو ادامه بده
+const existingToken = localStorage.getItem("verify_token");
+if (existingToken) {
+  startPolling(existingToken);
+}
+</script>
 </body>
 </html>
 """
@@ -577,78 +755,44 @@ HTML_LOGIN = r"""
 # ================== روت‌ها ==================
 @app.route("/login")
 def login():
-    host = request.host
-    html = (HTML_LOGIN
-            .replace("{{CHANNEL_USERNAME_NOAT}}", CHANNEL_USERNAME.lstrip("@"))
-            .replace("{{BOT_USERNAME}}", BOT_USERNAME)
-            .replace("{{HOST}}", host))
-    return html
+    return HTML_LOGIN
 
 
-@app.route("/telegram-auth")
-def telegram_auth():
-    data = request.args.to_dict()
-    if not check_telegram_auth(data):
-        return "خطا در تأیید هویت تلگرام", 403
-
-    chat_id = int(data.get("id", 0))
-    first_name = data.get("first_name", "")
-    username = data.get("username", "")
-
-    if not check_channel_member(chat_id):
-        session["pending_chat_id"] = chat_id
-        session["pending_first_name"] = first_name
-        return redirect(url_for("not_member"))
-
-    session["chat_id"] = chat_id
-    session["first_name"] = first_name
-    session["username"] = username
-    return redirect(url_for("index"))
+@app.route("/start-login", methods=["POST"])
+def start_login():
+    """ساخت توکن یکتا و برگرداندن لینک ربات"""
+    token = secrets.token_urlsafe(16)
+    VERIFY_TOKENS[token] = {
+        "chat_id": None,
+        "verified": False,
+        "created": time.time()
+    }
+    return jsonify({
+        "token": token,
+        "bot_username": BOT_USERNAME,
+        "deep_link": f"https://t.me/{BOT_USERNAME}?start={token}"
+    })
 
 
-@app.route("/not-member")
-def not_member():
-    return f"""
-    <html lang="fa" dir="rtl">
-    <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>عضو نیستید</title>
-    <style>
-      body {{ background:#000; color:#e0ffe0; font-family:Tahoma,sans-serif;
-              display:flex; align-items:center; justify-content:center;
-              min-height:100vh; margin:0; padding:20px; }}
-      .box {{ max-width:400px; text-align:center; }}
-      h2 {{ color:#ff2a2a; }}
-      a {{ display:inline-block; padding:14px 24px; background:#0088cc; color:#fff;
-           text-decoration:none; border-radius:10px; margin-top:16px; font-weight:bold; }}
-      .check {{ display:inline-block; padding:14px 24px; background:#00cc33; color:#000;
-                text-decoration:none; border-radius:10px; margin-top:10px; font-weight:bold; }}
-    </style>
-    </head>
-    <body>
-      <div class="box">
-        <h2>❌ هنوز عضو کانال نیستید</h2>
-        <p>لطفاً ابتدا در کانال تلگرام ما عضو شوید:</p>
-        <a href="https://t.me/{CHANNEL_USERNAME.lstrip('@')}" target="_blank">📢 عضویت در کانال</a>
-        <br>
-        <a class="check" href="/check-membership">✅ عضو شدم، بررسی کن</a>
-      </div>
-    </body>
-    </html>
-    """
+@app.route("/check-status/<token>")
+def check_status(token):
+    """چک وضعیت تأیید - توسط صفحه لاگین polling می‌شه"""
+    info = VERIFY_TOKENS.get(token)
+    if not info:
+        return jsonify({"verified": False})
 
+    # چک انقضا
+    if time.time() - info["created"] > TOKEN_TTL:
+        VERIFY_TOKENS.pop(token, None)
+        return jsonify({"verified": False})
 
-@app.route("/check-membership")
-def check_membership():
-    chat_id = session.get("pending_chat_id")
-    if not chat_id:
-        return redirect(url_for("login"))
+    if info["verified"] and info["chat_id"]:
+        # session بساز
+        session["chat_id"] = info["chat_id"]
+        VERIFY_TOKENS.pop(token, None)
+        return jsonify({"verified": True})
 
-    if check_channel_member(chat_id):
-        session["chat_id"] = chat_id
-        session.pop("pending_chat_id", None)
-        return redirect(url_for("index"))
-    else:
-        return redirect(url_for("not_member"))
+    return jsonify({"verified": False})
 
 
 @app.route("/")
@@ -686,6 +830,12 @@ def send():
     if "chat_id" not in session:
         return jsonify({"error": "ابتدا وارد شوید"}), 401
 
+    # چک لحظه‌ای عضویت
+    chat_id = session["chat_id"]
+    if not check_channel_member(chat_id):
+        session.clear()
+        return jsonify({"error": "شما از کانال خارج شده‌اید! لطفاً دوباره عضو شوید"}), 403
+
     if not SEND_ENABLED:
         return jsonify({"error": "ارسال غیرفعال شده است"}), 403
 
@@ -713,6 +863,41 @@ def send():
     return jsonify({"results": results})
 
 
+# ================== راه‌اندازی Webhook ==================
+@app.route("/setup-webhook")
+def setup_webhook():
+    """راه‌اندازی webhook ربات (یک بار باید صدا زده بشه)"""
+    host = request.host
+    webhook_url = f"https://{host}/telegram-webhook"
+
+    try:
+        r = requests.get(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/setWebhook",
+            params={"url": webhook_url},
+            timeout=10
+        )
+        data = r.json()
+        return jsonify({
+            "webhook_url": webhook_url,
+            "telegram_response": data
+        })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/webhook-info")
+def webhook_info():
+    """اطلاعات webhook فعلی"""
+    try:
+        r = requests.get(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/getWebhookInfo",
+            timeout=10
+        )
+        return jsonify(r.json())
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 if __name__ == "__main__":
-    print("⚠️ روی http://127.0.0.1:5000 اجرا می‌شود")
+    print("⚠️  روی http://127.0.0.1:5000 اجرا می‌شود")
     app.run(host="0.0.0.0", port=5000, debug=False)
