@@ -185,29 +185,51 @@ DEFAULT_SERVICES = [
      "payload": {"UserName": "{local}"}},
 
     # ═══════════════════════════════════════════════
-    #    CALL سرویس‌ها (۴ سرویس)
+    #    CALL سرویس‌ها (۸ سرویس موفق از تست Pydroid)
     # ═══════════════════════════════════════════════
-    {"name": "Gap (Call)", "method": "GET", "tags": ["call", "chat"],
-     "url": "https://core.gap.im/v1/user/add.json?mobile={intl}&type=IVR",
-     "headers": {"Accept": "application/json", "User-Agent": "{ua}"}},
-
-    {"name": "Basalam (Call)", "method": "POST", "tags": ["call", "market"],
-     "url": "https://auth.basalam.com/otp-request",
-     "headers": {"Content-Type": "application/json", "Accept": "application/json",
-                 "Origin": "https://basalam.com", "User-Agent": "{ua}"},
-     "payload": {"mobile": "{local}", "client_id": 11, "type": "call"}},
-
-    {"name": "Digikala Jet (Call)", "method": "POST", "tags": ["call", "market"],
+    {"name": "Digikala Jet (otp_call=True)", "method": "POST", "tags": ["call", "market"],
      "url": "https://api.digikalajet.ir/user/login-register/",
      "headers": {"Content-Type": "application/json", "Accept": "application/json",
                  "Origin": "https://digikalajet.ir", "User-Agent": "{ua}"},
      "payload": {"phone": "{local}", "otp_call": True}},
 
-    {"name": "Digikala Jet (Call 2)", "method": "POST", "tags": ["call", "market"],
+    {"name": "Digikala Jet (otp_call='true')", "method": "POST", "tags": ["call", "market"],
+     "url": "https://api.digikalajet.ir/user/login-register/",
+     "headers": {"Content-Type": "application/json", "Accept": "application/json",
+                 "Origin": "https://digikalajet.ir", "User-Agent": "{ua}"},
+     "payload": {"phone": "{local}", "otp_call": "true"}},
+
+    {"name": "Digikala Jet (call=True)", "method": "POST", "tags": ["call", "market"],
      "url": "https://api.digikalajet.ir/user/login-register/",
      "headers": {"Content-Type": "application/json", "Accept": "application/json",
                  "Origin": "https://digikalajet.ir", "User-Agent": "{ua}"},
      "payload": {"phone": "{local}", "call": True}},
+
+    {"name": "Digikala Jet (otp_type=call)", "method": "POST", "tags": ["call", "market"],
+     "url": "https://api.digikalajet.ir/user/login-register/",
+     "headers": {"Content-Type": "application/json", "Accept": "application/json",
+                 "Origin": "https://digikalajet.ir", "User-Agent": "{ua}"},
+     "payload": {"phone": "{local}", "otp_type": "call"}},
+
+    {"name": "Basalam (type=call)", "method": "POST", "tags": ["call", "market"],
+     "url": "https://auth.basalam.com/otp-request",
+     "headers": {"Content-Type": "application/json", "Accept": "application/json",
+                 "Origin": "https://basalam.com", "User-Agent": "{ua}"},
+     "payload": {"mobile": "{local}", "client_id": 11, "type": "call"}},
+
+    {"name": "Basalam (call=true)", "method": "POST", "tags": ["call", "market"],
+     "url": "https://auth.basalam.com/otp-request",
+     "headers": {"Content-Type": "application/json", "Accept": "application/json",
+                 "Origin": "https://basalam.com", "User-Agent": "{ua}"},
+     "payload": {"mobile": "{local}", "client_id": 11, "call": True}},
+
+    {"name": "Gap (step 1 - SMS)", "method": "GET", "tags": ["call", "chat"],
+     "url": "https://core.gap.im/v1/user/add.json?mobile={intl}&type=IVR",
+     "headers": {"Accept": "application/json", "User-Agent": "{ua}"}},
+
+    {"name": "Gap (step 2 - IVR)", "method": "GET", "tags": ["call", "chat"],
+     "url": "https://core.gap.im/v1/user/resendCode.json?mobile={intl}&type=IVR",
+     "headers": {"Accept": "application/json", "User-Agent": "{ua}"}},
 ]
 
 
